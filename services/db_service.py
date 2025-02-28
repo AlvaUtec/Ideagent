@@ -1,6 +1,7 @@
 import sqlite3
 import os
 import csv
+import pandas as pd
 
 DB_PATH = "database/database.sqlite"
 
@@ -62,3 +63,20 @@ def execute_query(sql_query: str) -> dict:
         return {"columns": columns, "results": results}
     except sqlite3.Error as e:
         raise Exception(f"Error al ejecutar la consulta: {e}")
+
+def get_ddl() -> str:
+    # Se asume que existe al menos un archivo CSV en el directorio 'uploads'
+    uploads_dir = "uploads"
+    files = [f for f in os.listdir(uploads_dir) if f.endswith(".csv")]
+    if not files:
+        raise FileNotFoundError("No se encontró ningún archivo CSV.")
+    
+    # Se toma el primer archivo (o se podría mejorar para seleccionar el más reciente)
+    file_path = os.path.join(uploads_dir, sorted(files)[0])
+    df = pd.read_csv(file_path)
+    types = df.dtypes
+    ddl = ", ".join([f"{col} {dtype}" for col, dtype in types.items()])
+
+    table_name = "csv_data"
+    ddl = f"CREATE TABLE {table_name} ({ddl})"
+    return ddl
