@@ -1,0 +1,32 @@
+{
+    "columns": [
+        "YEAR",
+        "MONTH_NUM",
+        "MONTH_MON",
+        "FLT_DATE",
+        "APT_ICAO",
+        "APT_NAME",
+        "STATE_NAME",
+        "FLT_DEP_1",
+        "FLT_ARR_1",
+        "FLT_TOT_1",
+        "FLT_DEP_IFR_2",
+        "FLT_ARR_IFR_2",
+        "FLT_TOT_IFR_2"
+    ],
+    "types": {
+        "YEAR": "int",
+        "MONTH_NUM": "int",
+        "MONTH_MON": "str",
+        "FLT_DATE": "str",
+        "APT_ICAO": "str",
+        "APT_NAME": "str",
+        "STATE_NAME": "str",
+        "FLT_DEP_1": "int",
+        "FLT_ARR_1": "int",
+        "FLT_TOT_1": "int",
+        "FLT_DEP_IFR_2": "int",
+        "FLT_ARR_IFR_2": "int",
+        "FLT_TOT_IFR_2": "int"
+    }
+}

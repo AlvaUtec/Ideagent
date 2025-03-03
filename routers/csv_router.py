@@ -23,13 +23,13 @@ async def upload_csv(delimiter: str = Form(...), file: UploadFile = File(...)):
 
 
 @router.get("/data", response_model=dict, status_code=200)
-async def get_data(page: int = Query(1, gt=0, description="Número de página (5 registros por página)")):
+async def get_data(page: int = Query(1, gt=0, description="Número de página (5 registros por página)"), name : str = Query(None)):
     """
     Endpoint para obtener los datos del CSV con paginación.
     Se muestran 5 registros por página.
     """
     try:
-        data = csv_service.get_paginated_data(page, page_size=5)
+        data = csv_service.get_paginated_data(page, page_size=5, name=name)
         return JSONResponse(status_code=200, content=data)
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="No se encontró ningún archivo CSV. Por favor, suba uno.")

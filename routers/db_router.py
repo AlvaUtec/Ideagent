@@ -1,20 +1,17 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Form
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from services import db_service
 
 router = APIRouter()
 
-class DDLRequest(BaseModel):
-    ddl_statement: str
-
 class QueryRequest(BaseModel):
     sql_query: str
 
 @router.post("/create-database", response_model=dict, status_code=200)
-async def create_database(request: DDLRequest):
+async def create_database(csv_filename: str = Form(...)):
     try:
-        result = db_service.create_database(request.ddl_statement)
+        result = db_service.create_database(csv_filename)
         return JSONResponse(status_code=200, content=result)
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))

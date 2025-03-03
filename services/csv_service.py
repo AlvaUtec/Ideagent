@@ -2,16 +2,25 @@ import os
 import csv
 import io
 
+import os
+import csv
+import io
+import json
+
 def process_csv_file(content: bytes, delimiter: str, filename: str) -> dict:
     """
     Procesa el archivo CSV:
-      - Guarda el archivo en el directorio 'uploads'.
+      - Crea un directorio llamado como el filename dentro de la carpeta 'uploads'.
+      - Guarda el archivo en el directorio creado.
       - Detecta las columnas y, de forma simple, determina el tipo de dato predominante (int, float o str) de cada columna.
+      - Guarda la estructura de la tabla en un JSON en la carpeta creada.
     """
-    # Directorio para guardar archivos
+
+    # Directorio base de uploads
     uploads_dir = "uploads"
-    os.makedirs(uploads_dir, exist_ok=True)
-    file_path = os.path.join(uploads_dir, filename)
+    file_dir = os.path.join(uploads_dir, filename)
+    os.makedirs(file_dir, exist_ok=True)
+    file_path = os.path.join(file_dir, filename)
     
     # Guardar el archivo localmente
     with open(file_path, "wb") as f:
@@ -55,25 +64,38 @@ def process_csv_file(content: bytes, delimiter: str, filename: str) -> dict:
         else:
             column_types[col] = "int"
     
-    return {
-        "message": "Archivo CSV procesado y guardado exitosamente.",
+    # Guardar la estructura de la tabla en un JSON
+    structure = {
         "columns": columns,
         "types": column_types
     }
+    structure_path = os.path.join(file_dir, "structure.json")
+    with open(structure_path, "w", encoding="utf-8") as json_file:
+        json.dump(structure, json_file, ensure_ascii=False, indent=4)
+    
+    return {
+        "message": "Archivo CSV procesado y guardado exitosamente.",
+        "columns": columns,
+        "types": column_types,
+        "structure_saved": structure_path
+    }
 
-
-def get_paginated_data(page: int, page_size: int = 5) -> dict:
+def save_ddl(ddl: dict) -> None:
     """
-    Obtiene datos paginados del CSV guardado.
-    Se asume que existe al menos un archivo CSV en el directorio 'uploads'.
+    Guarda la estructura de la tabla en un JSON localmente.
+    """
+    return None
+
+def get_paginated_data(page: int, page_size: int = 5, name: str = None) -> dict:
+    """
+    Obtiene datos paginados del CSV guardado en su carpeta correspondiente dentro de 'uploads'.
     """
     uploads_dir = "uploads"
-    files = [f for f in os.listdir(uploads_dir) if f.endswith(".csv")]
-    if not files:
-        raise FileNotFoundError("No se encontró ningún archivo CSV.")
+    file_dir = os.path.join(uploads_dir, name)
+    file_path = os.path.join(file_dir, name)
     
-    # Se toma el primer archivo (o se podría mejorar para seleccionar el más reciente)
-    file_path = os.path.join(uploads_dir, sorted(files)[0])
+    if not os.path.exists(file_path):
+        raise FileNotFoundError(f"No se encontró el archivo CSV '{name}' en '{file_dir}'.")
     
     with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
         reader = csv.DictReader(f)

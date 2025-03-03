@@ -1,54 +1,47 @@
 import sqlite3
 import os
 import csv
-import pandas as pd
+import json
 
 DB_PATH = "database/database.sqlite"
 
 # Asegurarse de que el directorio de la base de datos existe
 os.makedirs("database", exist_ok=True)
 
-def create_database(ddl_statement: str) -> dict:
+def create_database(filename: str) -> dict:
+    """
+    Crea una base de datos SQLite a partir del archivo CSV procesado.
+    """
     try:
+        ddl_statement = get_ddl(filename)
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
         
-        # Ejecutar la sentencia DDL para crear la estructura de la tabla
+        # Crear la tabla
         cursor.execute(ddl_statement)
         
-        # Buscar el archivo CSV en el directorio 'uploads'
+        # Cargar los datos desde el CSV
         uploads_dir = "uploads"
-        files = [f for f in os.listdir(uploads_dir) if f.endswith(".csv")]
-        if not files:
-            raise Exception("No se encontró archivo CSV en 'uploads' para insertar datos.")
-        # Tomar el primer archivo (o se podría mejorar para seleccionar uno específico)
-        csv_file_path = os.path.join(uploads_dir, sorted(files)[0])
+        file_dir = os.path.join(uploads_dir, filename)
+        file_path = os.path.join(file_dir, filename)
         
-        # Abrir y leer el archivo CSV
-        with open(csv_file_path, "r", encoding="utf-8", errors="ignore") as csvfile:
+        with open(file_path, "r", encoding="utf-8", errors="ignore") as csvfile:
             reader = csv.DictReader(csvfile)
             columns = reader.fieldnames
+            
             if columns is None:
                 raise Exception("El archivo CSV no contiene encabezados.")
             
-            # Preparar el statement de inserción
             placeholders = ", ".join(["?"] * len(columns))
             cols_str = ", ".join(columns)
-            insert_stmt = f"INSERT INTO csv_data ({cols_str}) VALUES ({placeholders})"
+            insert_stmt = f"INSERT INTO {filename.replace('.csv', '').replace(' ', '_')} ({cols_str}) VALUES ({placeholders})"
             
-            # Recopilar todas las filas para la inserción
-            data = []
-            for row in reader:
-                # Convertir cada valor según su tipo si fuera necesario; aquí se insertan como string
-                values = [row[col] for col in columns]
-                data.append(values)
-            
-            # Insertar los registros en bloque
+            data = [tuple(row[col] for col in columns) for row in reader]
             cursor.executemany(insert_stmt, data)
         
         conn.commit()
         conn.close()
-        return {"message": "Base de datos creada, estructura aplicada e inserción de datos completada con éxito."}
+        return {"message": "Base de datos creada y datos insertados exitosamente."}
     except sqlite3.Error as e:
         raise Exception(f"Error en la creación de la base de datos: {e}")
 
@@ -64,19 +57,33 @@ def execute_query(sql_query: str) -> dict:
     except sqlite3.Error as e:
         raise Exception(f"Error al ejecutar la consulta: {e}")
 
-def get_ddl() -> str:
-    # Se asume que existe al menos un archivo CSV en el directorio 'uploads'
+def get_ddl(filename: str) -> str:
+    """
+    Genera una sentencia DDL para crear una tabla basada en la estructura del archivo CSV procesado.
+    """
     uploads_dir = "uploads"
-    files = [f for f in os.listdir(uploads_dir) if f.endswith(".csv")]
-    if not files:
-        raise FileNotFoundError("No se encontró ningún archivo CSV.")
+    file_dir = os.path.join(uploads_dir, filename)
+    structure_path = os.path.join(file_dir, "structure.json")
     
-    # Se toma el primer archivo (o se podría mejorar para seleccionar el más reciente)
-    file_path = os.path.join(uploads_dir, sorted(files)[0])
-    df = pd.read_csv(file_path)
-    types = df.dtypes
-    ddl = ", ".join([f"{col} {dtype}" for col, dtype in types.items()])
-
-    table_name = "csv_data"
-    ddl = f"CREATE TABLE {table_name} ({ddl})"
-    return ddl
+    if not os.path.exists(structure_path):
+        raise FileNotFoundError(f"No se encontró la estructura JSON para '{filename}'.")
+    
+    with open(structure_path, "r", encoding="utf-8") as json_file:
+        structure = json.load(json_file)
+    
+    column_types_mapping = {
+        "int": "INTEGER",
+        "float": "REAL",
+        "str": "TEXT",
+        "Desconocido": "TEXT"
+    }
+    
+    ddl_columns = []
+    for col, dtype in structure["types"].items():
+        sql_type = column_types_mapping.get(dtype, "TEXT")
+        ddl_columns.append(f"{col} {sql_type}")
+    
+    table_name = filename.replace(".csv", "").replace(" ", "_")
+    ddl_statement = f"CREATE TABLE {table_name} ({', '.join(ddl_columns)});"
+    
+    return ddl_statement
